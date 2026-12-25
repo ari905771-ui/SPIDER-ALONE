@@ -11,6 +11,7 @@ var started := false
 var hero: CharacterBody3D
 var hero_visual: Node3D
 var menu_layer: CanvasLayer
+var loading_layer: CanvasLayer
 var hud_layer: CanvasLayer
 var city_map: Node3D
 var camera_pivot: Node3D
@@ -32,7 +33,62 @@ var swing_button: Button
 var climb_button: Button
 
 func _ready() -> void:
+	_show_loading_screen()
 	_build_world()
+	_finish_loading_then_menu()
+
+func _show_loading_screen() -> void:
+	loading_layer = CanvasLayer.new()
+	loading_layer.layer = 20
+	add_child(loading_layer)
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.012, 0.022, 0.045, 1.0)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	loading_layer.add_child(backdrop)
+	var title := Label.new()
+	title.text = "SPIDER'ALONE"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 42)
+	title.anchor_left = 0.08
+	title.anchor_right = 0.92
+	title.anchor_top = 0.34
+	title.anchor_bottom = 0.45
+	backdrop.add_child(title)
+	var status := Label.new()
+	status.text = "MENYIAPKAN KOTA..."
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_font_size_override("font_size", 16)
+	status.anchor_left = 0.1
+	status.anchor_right = 0.9
+	status.anchor_top = 0.56
+	status.anchor_bottom = 0.62
+	backdrop.add_child(status)
+	var progress := ProgressBar.new()
+	progress.min_value = 0
+	progress.max_value = 100
+	progress.value = 0
+	progress.show_percentage = false
+	progress.anchor_left = 0.18
+	progress.anchor_right = 0.82
+	progress.anchor_top = 0.66
+	progress.anchor_bottom = 0.70
+	backdrop.add_child(progress)
+	var version := Label.new()
+	version.text = "ANDROID • GODOT 4"
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	version.add_theme_font_size_override("font_size", 12)
+	version.anchor_left = 0.1
+	version.anchor_right = 0.9
+	version.anchor_top = 0.84
+	version.anchor_bottom = 0.90
+	backdrop.add_child(version)
+	var tween := create_tween()
+	tween.tween_property(progress, "value", 100.0, 1.15)
+
+func _finish_loading_then_menu() -> void:
+	await get_tree().create_timer(1.2).timeout
+	if is_instance_valid(loading_layer):
+		loading_layer.queue_free()
 	_show_menu()
 
 func _build_world() -> void:
@@ -90,30 +146,75 @@ func _add_city_collisions(node: Node) -> void:
 
 func _show_menu() -> void:
 	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 10
 	add_child(menu_layer)
 	var panel := ColorRect.new()
-	panel.color = Color(0.025, 0.035, 0.06, 0.94)
+	panel.color = Color(0.018, 0.03, 0.058, 0.97)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_layer.add_child(panel)
+	var accent := ColorRect.new()
+	accent.color = Color(0.75, 0.08, 0.12, 0.9)
+	accent.anchor_left = 0.0
+	accent.anchor_right = 1.0
+	accent.anchor_top = 0.0
+	accent.anchor_bottom = 0.0
+	accent.offset_bottom = 5
+	panel.add_child(accent)
 	var title := Label.new()
 	title.text = "SPIDER'ALONE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 48)
-	title.anchor_left = 0.1
-	title.anchor_right = 0.9
-	title.anchor_top = 0.28
-	title.anchor_bottom = 0.42
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color(0.96, 0.97, 1.0))
+	title.anchor_left = 0.06
+	title.anchor_right = 0.94
+	title.anchor_top = 0.27
+	title.anchor_bottom = 0.40
 	panel.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "KOTA TERBUKA  •  WEB SWING  •  PETUALANGAN"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 14)
+	subtitle.add_theme_color_override("font_color", Color(0.68, 0.76, 0.88))
+	subtitle.anchor_left = 0.06
+	subtitle.anchor_right = 0.94
+	subtitle.anchor_top = 0.43
+	subtitle.anchor_bottom = 0.49
+	panel.add_child(subtitle)
 	var play := Button.new()
 	play.text = "PLAY"
-	play.custom_minimum_size = Vector2(220, 64)
+	play.custom_minimum_size = Vector2(240, 66)
 	play.anchor_left = 0.5
 	play.anchor_right = 0.5
-	play.anchor_top = 0.56
-	play.anchor_bottom = 0.56
-	play.position = Vector2(-110, 0)
+	play.anchor_top = 0.57
+	play.anchor_bottom = 0.57
+	play.position = Vector2(-120, 0)
+	play.add_theme_font_size_override("font_size", 22)
 	play.pressed.connect(_start_game)
 	panel.add_child(play)
+	var hint := Label.new()
+	hint.text = "Tekan PLAY untuk mulai bermain"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.65, 0.72, 0.82))
+	hint.anchor_left = 0.08
+	hint.anchor_right = 0.92
+	hint.anchor_top = 0.70
+	hint.anchor_bottom = 0.76
+	panel.add_child(hint)
+	var version := Label.new()
+	version.text = "SPIDER'ALONE  •  BUILD 0.1.0"
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	version.add_theme_font_size_override("font_size", 11)
+	version.add_theme_color_override("font_color", Color(0.45, 0.52, 0.64))
+	version.anchor_left = 0.08
+	version.anchor_right = 0.92
+	version.anchor_top = 0.90
+	version.anchor_bottom = 0.95
+	panel.add_child(version)
+	var pulse := create_tween().set_loops()
+	pulse.tween_property(title, "modulate:a", 0.72, 1.0)
+	pulse.tween_property(title, "modulate:a", 1.0, 1.0)
 
 func _start_game() -> void:
 	if started:

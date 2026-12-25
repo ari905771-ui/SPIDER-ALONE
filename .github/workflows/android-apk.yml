@@ -68,6 +68,13 @@ jobs:
           mkdir -p build
           godot --headless --editor --path . --quit
 
+      - name: Install Android Gradle build template
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --install-android-build-template
+          test -f android/build.gradle
+
       - name: Export debug APK
         run: godot --headless --path . --export-debug "Android" build/SpiderAlone-debug.apk
 

@@ -4,42 +4,117 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "**.gd"
-      - "**.tscn"
-      - "**.tres"
-      - "**.godot"
-      - "assets/**"
-      - "export_presets.cfg"
-      - ".github/workflows/android-apk.yml"
+    tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: Export Spider'Alone APK
+    name: Build Spider'Alone Android
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.5.1
+    outputs:
+      release_ready: ${{ steps.release.outputs.release_ready }}
+      release_tag: ${{ steps.release.outputs.release_tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check Android export template
+      - name: Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 17 SDK packages
         run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Install Godot 4.7 and matching Android export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT_VERSION="4.7"
+          mkdir -p "$RUNNER_TEMP/godot" "$HOME/.local/share/godot/export_templates/4.7.stable"
+          curl -fL "https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot/godot.zip"
+          unzip -oq "$RUNNER_TEMP/godot/godot.zip" -d "$RUNNER_TEMP/godot"
+          sudo install -m 0755 "$RUNNER_TEMP/godot/Godot_v4.7-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fL "https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_export_templates.tpz" -o "$RUNNER_TEMP/godot/templates.tpz"
+          mkdir -p "$RUNNER_TEMP/godot/template_files"
+          unzip -oq "$RUNNER_TEMP/godot/templates.tpz" -d "$RUNNER_TEMP/godot/template_files"
+          cp "$RUNNER_TEMP/godot/template_files/templates/android_source.zip" "$HOME/.local/share/godot/export_templates/4.7.stable/"
+          cp "$RUNNER_TEMP/godot/template_files/templates/android_debug.apk" "$HOME/.local/share/godot/export_templates/4.7.stable/"
+          cp "$RUNNER_TEMP/godot/template_files/templates/android_release.apk" "$HOME/.local/share/godot/export_templates/4.7.stable/"
+          cp "$RUNNER_TEMP/godot/template_files/templates/version.txt" "$HOME/.local/share/godot/export_templates/4.7.stable/"
+          mkdir -p "$HOME/.config/godot"
+          printf '[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.config/godot/editor_settings-4.tres"
           godot --version
+
+      - name: Import project and validate Android export setup
+        run: |
           mkdir -p build
-          godot --headless --path . --editor --quit
+          godot --headless --editor --path . --quit
 
       - name: Export debug APK
-        run: |
-          godot --headless --path . --export-debug "Android" build/SpiderAlone-debug.apk
+        run: godot --headless --path . --export-debug "Android" build/SpiderAlone-debug.apk
 
-      - name: Upload APK artifact
+      - name: Export signed release APK when signing secrets are configured
+        id: release
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          echo "release_ready=false" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/spideralone-release.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            export GODOT_ANDROID_KEYSTORE_RELEASE="$KEYSTORE_PATH"
+            export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$ANDROID_KEY_ALIAS"
+            export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEY_PASSWORD"
+            godot --headless --path . --export-release "Android" build/SpiderAlone-release.apk
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "release_tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            else
+              echo "release_tag=v0.1.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+            fi
+            echo "release_ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Release signing secrets are not configured; debug APK will still be published as an Actions artifact."
+            echo "release_tag=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: SpiderAlone-Android-APK
-          path: build/SpiderAlone-debug.apk
+          path: build/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+
+  publish:
+    name: Publish signed GitHub Release
+    needs: build
+    if: needs.build.outputs.release_ready == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: SpiderAlone-Android-APK
+          path: release-files
+
+      - name: Create GitHub Release and upload APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build.outputs.release_tag }}
+          name: Spider'Alone ${{ needs.build.outputs.release_tag }}
+          generate_release_notes: true
+          files: release-files/SpiderAlone-release.apk

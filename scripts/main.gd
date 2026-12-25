@@ -1,6 +1,8 @@
 extends Node3D
 
 const CITY_MAP_PATH := "res://assets/maps/map_streets_of_crime.glb"
+const HERO_MODEL_PATH := "res://assets/characters/spider_alone_hero.glb"
+const HERO_MODEL_SCALE := 3.2
 
 var started := false
 var hero: CharacterBody3D
@@ -47,8 +49,7 @@ func _load_city_map() -> bool:
 	city_map = Node3D.new()
 	city_map.name = "CityMap"
 	add_child(city_map)
-	var imported_map := packed_map.instantiate()
-	city_map.add_child(imported_map)
+	city_map.add_child(packed_map.instantiate())
 	return true
 
 func _show_menu() -> void:
@@ -83,26 +84,69 @@ func _start_game() -> void:
 		return
 	started = true
 	menu_layer.queue_free()
+
 	hero = CharacterBody3D.new()
+	hero.name = "MainCharacter"
 	hero.position = Vector3(0, 1, 0)
+
+	var collider := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.38
+	shape.height = 1.8
+	collider.shape = shape
+	hero.add_child(collider)
+
+	if not _load_hero_model(hero):
+		_add_fallback_hero(hero)
+
+	add_child(hero)
+
+func _load_hero_model(parent: Node3D) -> bool:
+	if not ResourceLoader.exists(HERO_MODEL_PATH):
+		push_warning("Main character GLB not installed. Expected: " + HERO_MODEL_PATH)
+		return false
+
+	var packed_model := load(HERO_MODEL_PATH) as PackedScene
+	if packed_model == null:
+		push_error("Could not import main character GLB: " + HERO_MODEL_PATH)
+		return false
+
+	var visual := packed_model.instantiate()
+	visual.name = "SpiderHeroVisual"
+	visual.scale = Vector3.ONE * HERO_MODEL_SCALE
+	parent.add_child(visual)
+
+	# Play the first embedded rig animation when the imported model exposes one.
+	var animation_player := _find_animation_player(visual)
+	if animation_player != null:
+		var animations := animation_player.get_animation_list()
+		if not animations.is_empty():
+			animation_player.play(animations[0])
+
+	return true
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+func _add_fallback_hero(parent: Node3D) -> void:
 	var body_mesh := MeshInstance3D.new()
+	body_mesh.name = "FallbackVisual"
 	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.45
+	capsule.radius = 0.38
 	capsule.height = 1.8
 	body_mesh.mesh = capsule
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.8, 0.08, 0.1)
 	body_mesh.material_override = mat
-	hero.add_child(body_mesh)
-	var collider := CollisionShape3D.new()
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.45
-	shape.height = 1.8
-	collider.shape = shape
-	hero.add_child(collider)
-	add_child(hero)
+	parent.add_child(body_mesh)
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not started or hero == null:
 		return
 	var input := Vector2(
@@ -113,7 +157,7 @@ func _physics_process(_delta: float) -> void:
 	hero.velocity.x = direction.x * 5.0
 	hero.velocity.z = direction.z * 5.0
 	if not hero.is_on_floor():
-		hero.velocity.y -= 18.0 * _delta
+		hero.velocity.y -= 18.0 * delta
 	else:
 		hero.velocity.y = 0.0
 	hero.move_and_slide()

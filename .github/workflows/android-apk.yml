@@ -35,7 +35,8 @@ jobs:
       - name: Install Android 17 SDK packages
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          # Android 17 (API 37) is distributed through the preview-capable SDK channel.
+          sdkmanager --channel=3 "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Install Godot 4.7 and matching Android export templates
         shell: bash

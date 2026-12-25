@@ -28,6 +28,9 @@ jobs:
 
       - name: Install Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The legacy 'tools' package was removed from current Android SDK repositories.
+          packages: platform-tools
 
       - name: Install Android 17 SDK packages
         run: |

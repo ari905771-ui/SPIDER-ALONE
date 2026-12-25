@@ -22,6 +22,8 @@ var is_punching := false
 var joystick_touch := -1
 var joystick_origin := Vector2.ZERO
 var joystick_vector := Vector2.ZERO
+var joystick_base: Panel
+var joystick_knob: Panel
 var look_touch := -1
 var last_look_pos := Vector2.ZERO
 var camera_yaw := 0.0
@@ -218,6 +220,30 @@ func _build_mobile_hud() -> void:
 	jump.pressed.connect(_jump)
 	var release := _make_hud_button(root, "LEPAS", Vector2(-238, -190), Vector2(104, 58))
 	release.pressed.connect(_release_swing)
+
+func _make_stick_panel(parent: Control, offset: Vector2, size: Vector2, color: Color) -> Panel:
+\tvar panel := Panel.new()
+\tpanel.anchor_left = 0.0
+\tpanel.anchor_right = 0.0
+\tpanel.anchor_top = 1.0
+\tpanel.anchor_bottom = 1.0
+\tpanel.position = offset
+\tpanel.size = size
+\tvar style := StyleBoxFlat.new()
+\tstyle.bg_color = color
+\tstyle.corner_radius_top_left = 90
+\tstyle.corner_radius_top_right = 90
+\tstyle.corner_radius_bottom_left = 90
+\tstyle.corner_radius_bottom_right = 90
+\tpanel.add_theme_stylebox_override("panel", style)
+\tpanel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+\tparent.add_child(panel)
+\treturn panel
+
+func _update_stick_visual() -> void:
+\tif joystick_knob == null:
+\t\treturn
+\tjoystick_knob.position = Vector2(79, -139) + joystick_vector * 43.0
 
 func _make_hud_button(parent: Control, label: String, offset: Vector2, size: Vector2) -> Button:
 	var button := Button.new()

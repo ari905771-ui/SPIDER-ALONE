@@ -16,6 +16,10 @@
 - Touch-friendly Android controls
 - Character models, skins, animations, and audio added only when their licenses permit use and redistribution
 
+## Main character model
+
+The main playable character loader expects `assets/characters/spider_alone_hero.glb`. Copy the supplied rigged GLB there with that exact filename; see [assets/characters/README.md](assets/characters/README.md). The loader falls back to a placeholder if the binary model is absent. Confirm you have redistribution rights before including the model in public builds.
+
 ## City assets
 See [ASSET_SOURCES.md](ASSET_SOURCES.md) for the selected CC0 packs, import folders, and Android optimization plan. The binary packs are not included yet; download and import selected GLB/glTF files into `assets/city/`.
 

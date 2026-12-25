@@ -323,28 +323,28 @@ func _build_mobile_hud() -> void:
 	release.pressed.connect(_release_swing)
 
 func _make_stick_panel(parent: Control, offset: Vector2, size: Vector2, color: Color) -> Panel:
-\tvar panel := Panel.new()
-\tpanel.anchor_left = 0.0
-\tpanel.anchor_right = 0.0
-\tpanel.anchor_top = 1.0
-\tpanel.anchor_bottom = 1.0
-\tpanel.position = offset
-\tpanel.size = size
-\tvar style := StyleBoxFlat.new()
-\tstyle.bg_color = color
-\tstyle.corner_radius_top_left = 90
-\tstyle.corner_radius_top_right = 90
-\tstyle.corner_radius_bottom_left = 90
-\tstyle.corner_radius_bottom_right = 90
-\tpanel.add_theme_stylebox_override("panel", style)
-\tpanel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-\tparent.add_child(panel)
-\treturn panel
+	var panel := Panel.new()
+	panel.anchor_left = 0.0
+	panel.anchor_right = 0.0
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.position = offset
+	panel.size = size
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.corner_radius_top_left = 90
+	style.corner_radius_top_right = 90
+	style.corner_radius_bottom_left = 90
+	style.corner_radius_bottom_right = 90
+	panel.add_theme_stylebox_override("panel", style)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(panel)
+	return panel
 
 func _update_stick_visual() -> void:
-\tif joystick_knob == null:
-\t\treturn
-\tjoystick_knob.position = Vector2(79, -139) + joystick_vector * 43.0
+	if joystick_knob == null:
+		return
+	joystick_knob.position = Vector2(79, -139) + joystick_vector * 43.0
 
 func _make_hud_button(parent: Control, label: String, offset: Vector2, size: Vector2) -> Button:
 	var button := Button.new()

@@ -1,8 +1,11 @@
 extends Node3D
 
+const CITY_MAP_PATH := "res://assets/maps/map_streets_of_crime.glb"
+
 var started := false
 var hero: CharacterBody3D
 var menu_layer: CanvasLayer
+var city_map: Node3D
 
 func _ready() -> void:
 	_build_world()
@@ -13,19 +16,40 @@ func _build_world() -> void:
 	light.rotation_degrees = Vector3(-55, -25, 0)
 	light.light_energy = 1.2
 	add_child(light)
-	var floor := MeshInstance3D.new()
-	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(80, 80)
-	floor.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.12, 0.16, 0.2)
-	floor.material_override = material
-	add_child(floor)
+
+	var map_loaded := _load_city_map()
+	if not map_loaded:
+		var floor := MeshInstance3D.new()
+		var mesh := PlaneMesh.new()
+		mesh.size = Vector2(80, 80)
+		floor.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.12, 0.16, 0.2)
+		floor.material_override = material
+		add_child(floor)
+
 	var camera := Camera3D.new()
 	camera.position = Vector3(0, 5, 10)
 	camera.look_at(Vector3.ZERO)
 	add_child(camera)
 	camera.current = true
+
+func _load_city_map() -> bool:
+	if not ResourceLoader.exists(CITY_MAP_PATH):
+		push_warning("City map not installed. Copy the supplied GLB to: " + CITY_MAP_PATH)
+		return false
+
+	var packed_map := load(CITY_MAP_PATH) as PackedScene
+	if packed_map == null:
+		push_error("Could not import city map as a Godot PackedScene: " + CITY_MAP_PATH)
+		return false
+
+	city_map = Node3D.new()
+	city_map.name = "CityMap"
+	add_child(city_map)
+	var imported_map := packed_map.instantiate()
+	city_map.add_child(imported_map)
+	return true
 
 func _show_menu() -> void:
 	menu_layer = CanvasLayer.new()

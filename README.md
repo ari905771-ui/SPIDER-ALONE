@@ -3,21 +3,26 @@
 **Spider'Alone** is a standalone Android-focused 3D action-game project. It is separate from Spiderme and is not based on Xenia or emulator logs.
 
 ## Engine and target
-- Godot 4.x
+- Godot 4.5+
 - GDScript
 - Android export target
+- Mobile renderer
 
 ## Current direction
 - Main menu with an explicit **Play** button
 - Third-person hero movement prototype
+- Modern, very large city map divided into districts
+- Downtown City MegaKit and Low Poly City Kit selected as licensed web asset sources
 - Touch-friendly Android controls
-- Expandable city environment
 - Character models, skins, animations, and audio added only when their licenses permit use and redistribution
 
-## Run
-1. Install Godot 4.x.
-2. Import this repository folder.
-3. Open `project.godot` once the starter project files are added.
+## City assets
+See [ASSET_SOURCES.md](ASSET_SOURCES.md) for the selected CC0 packs, import folders, and Android optimization plan. The binary packs are not included yet; download and import selected GLB/glTF files into `assets/city/`.
 
-## Assets
-Use original or properly licensed GLB/glTF models, textures, animations, and audio. This repository does not include Spider-Man-owned characters, trademarks, or copyrighted game assets.
+## Run
+1. Install Godot 4.5 or newer.
+2. Import this repository folder.
+3. Open `project.godot`.
+
+## Asset policy
+Use original or properly licensed GLB/glTF models, textures, animations, and audio. Keep the relevant license files. This repository does not include Spider-Man-owned characters, trademarks, or copyrighted game assets.

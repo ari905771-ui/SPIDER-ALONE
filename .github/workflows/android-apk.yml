@@ -1,0 +1,45 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "**.gd"
+      - "**.tscn"
+      - "**.tres"
+      - "**.godot"
+      - "assets/**"
+      - "export_presets.cfg"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Export Spider'Alone APK
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.5.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Android export template
+        run: |
+          godot --version
+          mkdir -p build
+          godot --headless --path . --editor --quit
+
+      - name: Export debug APK
+        run: |
+          godot --headless --path . --export-debug "Android" build/SpiderAlone-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpiderAlone-Android-APK
+          path: build/SpiderAlone-debug.apk
+          if-no-files-found: error
+          retention-days: 14

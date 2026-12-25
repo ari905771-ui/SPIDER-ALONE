@@ -16,6 +16,7 @@ jobs:
     outputs:
       release_ready: ${{ steps.release.outputs.release_ready }}
       release_tag: ${{ steps.release.outputs.release_tag }}
+      release_prerelease: ${{ steps.release.outputs.release_prerelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,7 +37,11 @@ jobs:
         run: |
           yes | sdkmanager --licenses >/dev/null
           # Android 17 (API 37) is distributed through the preview-capable SDK channel.
-          sdkmanager --channel=3 "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+          sdkmanager --channel=3 "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          # Godot's Android exporter expects the conventional android-37 directory.
+          if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+          fi
 
       - name: Install Godot 4.7 and matching Android export templates
         shell: bash
@@ -77,22 +82,31 @@ jobs:
         run: |
           set -euo pipefail
           echo "release_ready=false" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
-            KEYSTORE_PATH="$RUNNER_TEMP/spideralone-release.keystore"
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-            export GODOT_ANDROID_KEYSTORE_RELEASE="$KEYSTORE_PATH"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$ANDROID_KEY_ALIAS"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEY_PASSWORD"
-            godot --headless --path . --export-release "Android" build/SpiderAlone-release.apk
+          echo "release_prerelease=true" >> "$GITHUB_OUTPUT"
+          echo "release_tag=" >> "$GITHUB_OUTPUT"
+
+          # Every successful push publishes an installable debug APK to GitHub Releases.
+          # A signed release APK is added when all Android signing secrets are configured.
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-              echo "release_tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+              RELEASE_TAG="$GITHUB_REF_NAME"
             else
-              echo "release_tag=v0.1.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+              RELEASE_TAG="v0.1.$GITHUB_RUN_NUMBER"
             fi
+            echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
             echo "release_ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Release signing secrets are not configured; debug APK will still be published as an Actions artifact."
-            echo "release_tag=" >> "$GITHUB_OUTPUT"
+
+            if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+              KEYSTORE_PATH="$RUNNER_TEMP/spideralone-release.keystore"
+              printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+              export GODOT_ANDROID_KEYSTORE_RELEASE="$KEYSTORE_PATH"
+              export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$ANDROID_KEY_ALIAS"
+              export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEY_PASSWORD"
+              godot --headless --path . --export-release "Android" build/SpiderAlone-release.apk
+              echo "release_prerelease=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "No signing secrets: publishing debug APK as a GitHub pre-release."
+            fi
           fi
 
       - name: Upload APK artifacts
@@ -121,4 +135,5 @@ jobs:
           tag_name: ${{ needs.build.outputs.release_tag }}
           name: Spider'Alone ${{ needs.build.outputs.release_tag }}
           generate_release_notes: true
-          files: release-files/SpiderAlone-release.apk
+          files: release-files/*.apk
+          prerelease: ${{ needs.build.outputs.release_prerelease == 'true' }}
